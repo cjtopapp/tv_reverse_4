@@ -125,7 +125,7 @@ var KR_HOLIDAYS=new Set([
   "2030-12-25"
 ]);
 
-// 한국 대체공휴일(2027~2030) - lunch.png 적용 대상
+// 한국 대체공휴일(2027~2030) - 13:00~14:00, lunch.png 적용 대상
 var KR_SUBSTITUTE_HOLIDAYS=new Set([
   // 2027
   "2027-02-09","2027-05-03","2027-07-19","2027-08-16","2027-10-04","2027-10-11","2027-12-27",
@@ -155,33 +155,38 @@ function getKoreaNowParts(){
   return {
     ymd:map.year+"-"+map.month+"-"+map.day,
     minutes:h*60+m,
-    isWeekend:(map.weekday==="Sat"||map.weekday==="Sun")
+    isSunday:(map.weekday==="Sun")
   };
 }
 
-function getLunchList(nowParts){
-  // 우선순위: 대체공휴일(lunch.png) > 공휴일(lunch_2.webp) > 주말(lunch_2.webp) > 평일(lunch.png)
-  if(KR_SUBSTITUTE_HOLIDAYS.has(nowParts.ymd))return LUNCH_NORMAL;
-  if(KR_HOLIDAYS.has(nowParts.ymd))return LUNCH_ALT;
-  if(nowParts.isWeekend)return LUNCH_ALT;
-  return LUNCH_NORMAL;
+function getLunchSchedule(nowParts){
+  // 우선순위: 대체공휴일(13~14, lunch.png) > 공휴일(12~13, lunch_2.webp) > 일요일(12~13, lunch_2.webp) > 평일·토요일(13~14, lunch.png)
+  if(KR_SUBSTITUTE_HOLIDAYS.has(nowParts.ymd)){
+    return {start:779,end:839,list:LUNCH_NORMAL};
+  }
+  if(KR_HOLIDAYS.has(nowParts.ymd)||nowParts.isSunday){
+    return {start:719,end:779,list:LUNCH_ALT};
+  }
+  return {start:779,end:839,list:LUNCH_NORMAL};
 }
 
 var idx=0;
 var mode="";
 var currentDateKey="";
+var currentLunchSrc="";
 var v=document.getElementById("v");
 var img=document.getElementById("img");
 var imgTimer=null;
 
 function getMode(nowParts){
+  var sched=getLunchSchedule(nowParts);
   var t=nowParts.minutes;
-  if(t>=779&&t<839)return "lunch";
+  if(t>=sched.start&&t<sched.end)return "lunch";
   return "normal";
 }
 
 function getActiveList(nowParts){
-  return (mode==="lunch")?getLunchList(nowParts):normal;
+  return (mode==="lunch")?getLunchSchedule(nowParts).list:normal;
 }
 
 function next(){
@@ -194,9 +199,12 @@ function next(){
 function play(){
   var nowParts=getKoreaNowParts();
   var cur=getMode(nowParts);
-  if(cur!==mode||currentDateKey!==nowParts.ymd){
+  var sched=getLunchSchedule(nowParts);
+  var lunchSrc=sched.list[0].src;
+  if(cur!==mode||currentDateKey!==nowParts.ymd||(mode==="lunch"&&currentLunchSrc!==lunchSrc)){
     mode=cur;
     currentDateKey=nowParts.ymd;
+    currentLunchSrc=lunchSrc;
     idx=0;
   }
   var list=getActiveList(nowParts);
@@ -228,7 +236,8 @@ play();
 setInterval(function(){
   var nowParts=getKoreaNowParts();
   var cur=getMode(nowParts);
-  if(cur!==mode||(mode==="lunch"&&currentDateKey!==nowParts.ymd))play();
+  var sched=getLunchSchedule(nowParts);
+  if(cur!==mode||(mode==="lunch"&&(currentDateKey!==nowParts.ymd||currentLunchSrc!==sched.list[0].src)))play();
 },10000);
 
 document.body.addEventListener("click",function(){
